@@ -12,7 +12,6 @@ from telebot.types import MessageEntity
 BOT_TOKEN = "9018838122:AAHPt_7QaOu70pvuB30y30xKwhwKqVS2Zlg"
 ADMIN_IDS = [8498419947]
 
-# 📁 RENDER SAFE PATH
 DATA_FILE = os.path.join(os.getcwd(), "data.json")
 WELCOME_DIR = os.path.join(os.getcwd(), "welcome_files")
 os.makedirs(WELCOME_DIR, exist_ok=True)
@@ -32,9 +31,6 @@ logger = logging.getLogger(__name__)
 
 bot = TeleBot(BOT_TOKEN, threaded=True)
 
-# ═════════════════════════════════════════════
-# DEFAULT DATA (premium_emoji_map khali hai)
-# ═════════════════════════════════════════════
 DEFAULT_DATA = {
     "welcome_contents": [],
     "users": [],
@@ -87,32 +83,58 @@ def is_admin(uid):
     return uid in ADMIN_IDS
 
 # ═════════════════════════════════════════════
-# PREMIUM EMOJI CONVERTER (Dynamic)
+# PREMIUM EMOJI CONVERTER (Bug Fixed)
 # ═════════════════════════════════════════════
 def convert_premium_emojis(text):
     if not text: 
         return text, []
     entities = []
     emoji_map = data.get("premium_emoji_map", {})
-    for plan_emoji, emoji_ids in emoji_map.items():
+    
+    # Sort by length descending so "‼️" is checked before "❗️"
+    sorted_emojis = sorted(emoji_map.keys(), key=len, reverse=True)
+    
+    # Mask array to prevent overlapping matches
+    mask = [False] * len(text)
+    
+    for plan_emoji in sorted_emojis:
+        emoji_ids = emoji_map[plan_emoji]
         start = 0
         while True:
             pos = text.find(plan_emoji, start)
             if pos == -1: 
                 break
-            utf16_offset = len(text[:pos].encode('utf-16-le')) // 2
-            utf16_length = len(plan_emoji.encode('utf-16-le')) // 2
-            selected_id = random.choice(emoji_ids)
-            entities.append(MessageEntity(type="custom_emoji", offset=utf16_offset, length=utf16_length, custom_emoji_id=selected_id))
+            
+            # Check if any character in this emoji is already replaced
+            overlap = False
+            for i in range(pos, pos + len(plan_emoji)):
+                if mask[i]:
+                    overlap = True
+                    break
+            
+            if not overlap:
+                utf16_offset = len(text[:pos].encode('utf-16-le')) // 2
+                utf16_length = len(plan_emoji.encode('utf-16-le')) // 2
+                selected_id = random.choice(emoji_ids)
+                
+                entities.append(MessageEntity(type="custom_emoji", offset=utf16_offset, length=utf16_length, custom_emoji_id=selected_id))
+                
+                # Mark as used
+                for i in range(pos, pos + len(plan_emoji)):
+                    mask[i] = True
+                    
             start = pos + len(plan_emoji)
+            
     entities.sort(key=lambda x: x.offset)
     return text, entities
 
 def extract_button_icon(text):
     emoji_map = data.get("premium_emoji_map", {})
-    for plan_emoji, emoji_ids in emoji_map.items():
+    sorted_emojis = sorted(emoji_map.keys(), key=len, reverse=True)
+    
+    for plan_emoji in sorted_emojis:
         if plan_emoji in text:
-            icon_id = random.choice(emoji_ids)
+            icon_id = random.choice(emoji_map[plan_emoji])
             clean_text = text.replace(plan_emoji, "").strip()
             return clean_text, icon_id
     return text, None
@@ -127,8 +149,12 @@ def format_quotes(text):
 # ═════════════════════════════════════════════
 def colored_btn(text, url=None, callback=None, color="primary", icon_emoji_id=None):
     if url:
-        return types.InlineKeyboardButton(text, url=url, style=color, icon_custom_emoji_id=icon_emoji_id)
-    return types.InlineKeyboardButton(text, callback_data=callback, style=color, icon_custom_emoji_id=icon_emoji_id)
+        btn = types.InlineKeyboardButton(text, url=url)
+    else:
+        btn = types.InlineKeyboardButton(text, callback_data=callback)
+    btn.style = color
+    btn.icon_custom_emoji_id = icon_emoji_id
+    return btn
 
 def build_keyboard_with_rows(buttons_list):
     mrk = types.InlineKeyboardMarkup(row_width=2)
