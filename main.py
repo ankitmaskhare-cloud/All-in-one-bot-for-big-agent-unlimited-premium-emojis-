@@ -4,17 +4,209 @@ import logging
 import re
 import random
 import threading
+import subprocess
 import html
+from datetime import datetime
 from flask import Flask
 from telebot import TeleBot, types
 from telebot.types import MessageEntity
 
 BOT_TOKEN = "9018838122:AAHPt_7QaOu70pvuB30y30xKwhwKqVS2Zlg"
-ADMIN_IDS = [8498419947]
+ADMIN_IDS = [6487899482, 6862525056]
 
+# 📁 RENDER SAFE PATH
 DATA_FILE = os.path.join(os.getcwd(), "data.json")
 WELCOME_DIR = os.path.join(os.getcwd(), "welcome_files")
 os.makedirs(WELCOME_DIR, exist_ok=True)
+
+# 💎 PREMIUM EMOJI MAPPING
+PREMIUM_EMOJI_MAP = {
+    "✅": ["6113743365826677162"],
+    "📢": ["5931641120458018914"],
+    "🧠": ["6271505894089952985"],
+    "🔄": ["6242148104699648157"],
+    "🥳": ["6242018680155152197"],
+    "🦸‍♂": ["6242014252043868089"],
+    "😄": ["6240160909231135849"],
+    "🥏": ["6242113113601089103"],
+    "❤️‍🔥": ["6242105356890151132"],
+    "🔗": ["6116012762121377264"],
+    "📎": ["6118262478875922552"],
+    "🔺": ["5823288729191584314"],
+    "📌": ["6068848489293422081"],
+    "☄️": ["6068866888933317376"],
+    "💁‍♀": ["6068998173198655021"],
+    "💸": ["6332581398485931268"],
+    "🔴": ["4992743110430687913"],
+    "😉": ["6242158090498610126"],
+    "😌": ["6242183396445918139"],
+    "😍": ["6242440158180808121"],
+    "🥰": ["6242062076504709224"],
+    "📥": ["6330021121236145815"],
+    "🔥": ["6332589971240655050"],
+    "🚨": ["6334665239308537561"],
+    "🚀": ["6332241232781121574"],
+    "🔮": ["5042302287087666158"],
+    "👑": ["5816539591812845173"],
+    "🔛": ["5990026957419453239"],
+    "👀": ["6053362469311617342"],
+    "🤡": ["5323588426971227340"],
+    "😀": ["6105039966788655018"],
+    "🔼": ["6105002832501414007"],
+    "🆘": ["5294057271226017876"],
+    "🆑": ["5294125024335112026"],
+    "🅾️": ["5292250898175633031"],
+    "🅱️": ["5294194388056941995"],
+    "🆎": ["5294467530797098107"],
+    "🌹": ["6278173680493137560"],
+    "💎": ["6204123844400124499"],
+    "😂": ["6246887506621507085"],
+    "📈": ["6093561301617875302"],
+    "🎁": ["6093372095423585554"],
+    "👆": ["6084832734071493634"],
+    "💘": ["6266818250818983044"],
+    "🎥": ["6264778055454036969"],
+    "⭐": ["6138574830917655563"],
+    "🍓": ["6242379654976509431"],
+    "🍒": ["6242014252043868089"],
+    "🍎": ["6242347743369500459"],
+    "🍅": ["5900140601948507995"],
+    "🌶️": ["5785281906459283269"],
+    "🍉": ["6014898614814382254"],
+    "🍑": ["6267225207560214192"],
+    "🍊": ["6267291337171670780"],
+    "🥕": ["6266787022111773140"],
+    "🥭": ["6265037836550936046"],
+    "🍍": ["6266955436369385728"],
+    "🍌": ["6266973397922616654"],
+    "🌽": ["6264720734820505831"],
+    "🍋": ["6267128480601741166"],
+    "🍋‍🟩": ["6267097569722111582"],
+    "🍈": ["6267019543051244106"],
+    "🍐": ["6267264360482084046"],
+    "🥬": ["5244837092042750681"],
+    "🫑": ["5246762912428603768"],
+    "🍏": ["5224607267797606837"],
+    "🥝": ["5276032951342088188"],
+    "🥑": ["6111778259374971023"],
+    "🫒": ["5949775417274536507"],
+    "🥦": ["6246589483135802654"],
+    "🥒": ["6244267675355193452"],
+    "🫐": ["6246859052463170661"],
+    "🍆": ["6246994769134756588"],
+    "🍠": ["6242198351522045253"],
+    "🫜": ["6242126625568200803"],
+    "🥥": ["6030520420187246063"],
+    "🥔": ["6030366192206614299"],
+    "🍄‍🟫": ["6030433717682442920"],
+    "🧅": ["6028145874503208169"],
+    "🫚": ["6028220478085140634"],
+    "🧄": ["6030617915944866144"],
+    "🫘": ["6035277294036061660"],
+    "🌰": ["6267152480878990865"],
+    "🥜": ["6266818688905648040"],
+    "🍞": ["6267264360482084046"],
+    "🫓": ["6282702779341346176"],
+    "🥐": ["5990107500941155180"],
+    "🥖": ["5989930621303004669"],
+    "🥯": ["5990238269810415926"],
+    "🧇": ["5990350016269523841"],
+    "🥞": ["6332180738166755902"],
+    "🍳": ["6332256157792474083"],
+    "🥚": ["6332473066525824816"],
+    "🧀": ["6332189220727165527"],
+    "🥓": ["6332297784615506761"],
+    "🥩": ["6334316251740902076"],
+    "🍗": ["6332595717906895459"],
+    "🍖": ["6334586168960619847"],
+    "🍔": ["6332546471811880304"],
+    "🌭": ["6332159589747790307"],
+    "🥪": ["6332240524111517402"],
+    "🥨": ["6075586403922613321"],
+    "🏳": ["6339025777870246403"],
+    "🏴": ["6339262095560807956"],
+    "🏁": ["6339005123372531098"],
+    "🚩": ["6053143898425923591"],
+    "🏳‍🌈": ["6053102331732432506"],
+    "🇺🇳": ["6339065871389955418"],
+    "🇦🇫": ["6052857209358914564"],
+    "🇦🇽": ["6339066575764592250"],
+    "🇦🇱": ["6339262924489496713"],
+    "🇩🇿": ["6237985246302703400"],
+    "🇦🇸": ["6240082457358503826"],
+    "🇨🇨": ["6285188903980767740"],
+    "🇨🇴": ["6284987710532754549"],
+    "🇰🇲": ["6287052181052856661"],
+    "🇨🇬": ["6287104253236355155"],
+    "🇨🇩": ["6287267320259681921"],
+    "🇨🇰": ["6285263550512373440"],
+    "🇨🇷": ["6287385861357051284"],
+    "🇹🇷": ["5354992008068876024"],
+    "🇹🇹": ["5355007482836043677"],
+    "🇹🇻": ["5377341072257074555"],
+    "🇹🇼": ["5375458772774828569"],
+    "🇹🇿": ["5375418116614404422"],
+    "🇺🇦": ["5375173015715725713"],
+    "🇺🇬": ["6222270837139968654"],
+    "🇺🇲": ["6221943109660447566"],
+    "🇺🇳": ["6221953348862481057"],
+    "🇺🇸": ["6222199261509980700"],
+    "🇺🇾": ["6221901877974406204"],
+    "🇺🇿": ["5346146797800672155"],
+    "🇻🇦": ["6224489303712472312"],
+    "🇻🇨": ["6093456762113888541"],
+    "🇻🇪": ["5809816842713174497"],
+    "✔️": ["5330165881622244007"],
+    "☑️": ["5332315315185396200"],
+    "⬆️": ["5330515320161446557"],
+    "↗️": ["5332355889741442089"],
+    "➡️": ["5332554068122414227"],
+    "↘️": ["5332617728127674636"],
+    "⬇️": ["5330533062671346265"],
+    "↙️": ["5332732390869578276"],
+    "⬅️": ["5332651666959249030"],
+    "↖️": ["5330417699849776583"],
+    "↕️": ["5330394730364677082"],
+    "↔️": ["6111742817304841054"],
+    "↩️": ["6269048584386122161"],
+    "↪️": ["6269400956387987689"],
+    "⤴️": ["6269232765468676321"],
+    "⤵️": ["6149904924579731857"],
+    "🔃": ["6269377265348383859"],
+    "🔄": ["6269458311381258421"],
+    "🔙": ["6156513311585211842"],
+    "🔛": ["6319056439096644016"],
+    "🔝": ["6147942648511469492"],
+    "🔚": ["6149683785303595272"],
+    "🔜": ["5323442290708985472"],
+    "🆕": ["5397782960512444700"],
+    "🆓": ["6244574039667383201"],
+    "🆙": ["6246891007019850969"],
+    "🤷‍♀": ["6247042980142652905"],
+    "🆗": ["6246515983360465678"],
+    "🆒": ["6246999343274925978"],
+    "🆖": ["6241993399977647842"],
+    "ℹ️": ["6035277294036061660"],
+    "🅿️": ["5785281906459283269"],
+    "🈁": ["6014898614814382254"],
+    "🈂️": ["6266787717896476444"],
+    "🈳": ["6264695922794435129"],
+    "🔣": ["6264989131621798851"],
+    "🔤": ["6332410244039184167"],
+    "🔠": ["6334811650448692061"],
+    "🔡": ["6332480157516829285"],
+    "🔢": ["6332254542884770988"],
+    "#️⃣": ["6332445342511927824"],
+    "*️⃣": ["6332502731864937801"],
+    "0️⃣": ["6334677754843239333"],
+    "1️⃣": ["6332592616940508489"],
+    "2️⃣": ["6075586403922613321"],
+    "3️⃣": ["6199705590067892461"],
+    "4️⃣": ["5203924002380212799"],
+    "5️⃣": ["5204354538491899693"],
+    "6️⃣": ["5201729420120847803"],
+    "7️⃣": ["5204439853722269655"]
+}
 
 COLOR_MAP = {"blue": "primary", "green": "success", "red": "danger"}
 
@@ -36,8 +228,7 @@ DEFAULT_DATA = {
     "users": [],
     "stats": {"approved": 0, "channels": {}},
     "pinned_content": None,
-    "join_enabled": True,
-    "premium_emoji_map": {}
+    "join_enabled": True
 }
 
 def load_data():
@@ -68,8 +259,8 @@ def save_data(d):
         if isinstance(obj, list): 
             return [conv(i) for i in obj]
         return obj
-    with open(DATA_FILE, 'w', encoding='utf-8') as f: 
-        json.dump(conv(d), f, indent=4, ensure_ascii=False)
+    with open(DATA_FILE, 'w') as f: 
+        json.dump(conv(d), f, indent=4)
 
 data = load_data()
 for key in DEFAULT_DATA:
@@ -82,79 +273,41 @@ user_states = {}
 def is_admin(uid): 
     return uid in ADMIN_IDS
 
-# ═════════════════════════════════════════════
-# PREMIUM EMOJI CONVERTER (Bug Fixed)
-# ═════════════════════════════════════════════
-def convert_premium_emojis(text):
-    if not text: 
-        return text, []
-    entities = []
-    emoji_map = data.get("premium_emoji_map", {})
-    
-    # Sort by length descending so "‼️" is checked before "❗️"
-    sorted_emojis = sorted(emoji_map.keys(), key=len, reverse=True)
-    
-    # Mask array to prevent overlapping matches
-    mask = [False] * len(text)
-    
-    for plan_emoji in sorted_emojis:
-        emoji_ids = emoji_map[plan_emoji]
-        start = 0
-        while True:
-            pos = text.find(plan_emoji, start)
-            if pos == -1: 
-                break
-            
-            # Check if any character in this emoji is already replaced
-            overlap = False
-            for i in range(pos, pos + len(plan_emoji)):
-                if mask[i]:
-                    overlap = True
-                    break
-            
-            if not overlap:
-                utf16_offset = len(text[:pos].encode('utf-16-le')) // 2
-                utf16_length = len(plan_emoji.encode('utf-16-le')) // 2
-                selected_id = random.choice(emoji_ids)
-                
-                entities.append(MessageEntity(type="custom_emoji", offset=utf16_offset, length=utf16_length, custom_emoji_id=selected_id))
-                
-                # Mark as used
-                for i in range(pos, pos + len(plan_emoji)):
-                    mask[i] = True
-                    
-            start = pos + len(plan_emoji)
-            
-    entities.sort(key=lambda x: x.offset)
-    return text, entities
-
-def extract_button_icon(text):
-    emoji_map = data.get("premium_emoji_map", {})
-    sorted_emojis = sorted(emoji_map.keys(), key=len, reverse=True)
-    
-    for plan_emoji in sorted_emojis:
-        if plan_emoji in text:
-            icon_id = random.choice(emoji_map[plan_emoji])
-            clean_text = text.replace(plan_emoji, "").strip()
-            return clean_text, icon_id
-    return text, None
-
 def format_quotes(text):
     if not text: 
         return ""
     return re.sub(r'"([^"]*)"', r'<blockquote>\1</blockquote>', text)
 
-# ═════════════════════════════════════════════
-# BUTTON & SEND HELPERS
-# ═════════════════════════════════════════════
+def convert_premium_emojis(text):
+    if not text: 
+        return text, []
+    entities = []
+    for plan_emoji, emoji_ids in PREMIUM_EMOJI_MAP.items():
+        start = 0
+        while True:
+            pos = text.find(plan_emoji, start)
+            if pos == -1: 
+                break
+            utf16_offset = len(text[:pos].encode('utf-16-le')) // 2
+            utf16_length = len(plan_emoji.encode('utf-16-le')) // 2
+            selected_id = random.choice(emoji_ids)
+            entities.append(MessageEntity(type="custom_emoji", offset=utf16_offset, length=utf16_length, custom_emoji_id=selected_id))
+            start = pos + len(plan_emoji)
+    entities.sort(key=lambda x: x.offset)
+    return text, entities
+
+def extract_button_icon(text):
+    for plan_emoji, emoji_ids in PREMIUM_EMOJI_MAP.items():
+        if plan_emoji in text:
+            icon_id = random.choice(emoji_ids)
+            clean_text = text.replace(plan_emoji, "").strip()
+            return clean_text, icon_id
+    return text, None
+
 def colored_btn(text, url=None, callback=None, color="primary", icon_emoji_id=None):
     if url:
-        btn = types.InlineKeyboardButton(text, url=url)
-    else:
-        btn = types.InlineKeyboardButton(text, callback_data=callback)
-    btn.style = color
-    btn.icon_custom_emoji_id = icon_emoji_id
-    return btn
+        return types.InlineKeyboardButton(text, url=url, style=color, icon_custom_emoji_id=icon_emoji_id)
+    return types.InlineKeyboardButton(text, callback_data=callback, style=color, icon_custom_emoji_id=icon_emoji_id)
 
 def build_keyboard_with_rows(buttons_list):
     mrk = types.InlineKeyboardMarkup(row_width=2)
@@ -292,9 +445,7 @@ def send_welcome_contents(chat_id, user_name="User", channel_name="Channel"):
                 logger.error(f"Welcome: {e}")
     return sent or pin_sent
 
-# ═════════════════════════════════════════════
-# JOIN HANDLER
-# ═════════════════════════════════════════════
+# 🌐 JOIN HANDLER (FIXED)
 @bot.chat_join_request_handler()
 def handle_join(update: types.ChatJoinRequest):
     user = update.from_user
@@ -326,9 +477,7 @@ def handle_join(update: types.ChatJoinRequest):
     except Exception as e:
         logger.error(f"Join: {e}")
 
-# ═════════════════════════════════════════════
-# COMMANDS
-# ═════════════════════════════════════════════
+# ⚙️ COMMANDS
 @bot.message_handler(commands=['start'])
 def start(message: types.Message):
     user = message.from_user
@@ -338,14 +487,13 @@ def start(message: types.Message):
     
     if is_admin(user.id):
         join_status = "🟢 ON" if data.get("join_enabled", True) else "🔴 OFF"
-        text = f"""╔══════════════════════╗\n║  🏆 <b>ALL-IN-ONE BOT</b>  ║\n╚══════════════════════╝\n👑 <b>Admin:</b> {user.first_name}\n📋 /welcome | /stats | /pin | /help\n\n📥 <b>Join Accept:</b> {join_status}\n\n<i>💡 Admin = Normal | Forward = Forward Tag</i>\n<i>💎 Premium Emojis: {len(data.get('premium_emoji_map', {}))} Loaded!</i>"""
+        text = f"""╔══════════════════════╗\n║  🏆 <b>ALL-IN-ONE BOT</b>  ║\n╚══════════════════════╝\n👑 <b>Admin:</b> {user.first_name}\n📋 /welcome | /stats | /pin | /help\n\n📥 <b>Join Accept:</b> {join_status}\n\n<i>💡 Admin = Normal | Forward = Forward Tag</i>\n<i>💎 Premium Emojis Loaded!</i>"""
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             colored_btn("START ✅", callback="join_on", color="success"),
             colored_btn("OFF 🔴", callback="join_off", color="danger")
         )
         markup.add(colored_btn("Welcome", callback="welcome_menu", color="primary"), colored_btn("Stats", callback="stats", color="success"))
-        markup.add(colored_btn("🧠 Learn Emoji", callback="learn_emoji", color="primary"))
         send_html(message.chat.id, text, reply_markup=markup)
     else:
         user_name = html.escape(user.first_name)
@@ -410,19 +558,17 @@ def stats_cmd(message: types.Message):
     ch = data.get("stats", {}).get("channels", {})
     pinned = data.get("pinned_content")
     join_status = "🟢 ON" if data.get("join_enabled", True) else "🔴 OFF"
-    text = f"📊 <b>STATS</b>\n\n✅ Approved: {data['stats']['approved']}\n📢 Channels: {len(ch)}\n📝 Contents: {len(data.get('welcome_contents',[]))}\n👥 Users: {len(data.get('users',[]))}\n💎 Emojis: {len(data.get('premium_emoji_map', {}))}\n📥 Join: {join_status}"
+    text = f"📊 <b>STATS</b>\n\n✅ Approved: {data['stats']['approved']}\n📢 Channels: {len(ch)}\n📝 Contents: {len(data.get('welcome_contents',[]))}\n👥 Users: {len(data.get('users',[]))}\n💎 Emojis: {len(PREMIUM_EMOJI_MAP)}\n📥 Join: {join_status}"
     if pinned is not None: 
         text += f"\n📌 Pinned: #{pinned+1}"
     send_html(message.chat.id, text)
 
 @bot.message_handler(commands=['help'])
 def help_cmd(message: types.Message):
-    text = "📋 <b>COMMANDS ✅</b>\n\n/welcome | /stats | /pin | /unpin | /help\n\n📥 <b>START/OFF Buttons</b> se join on/off karo!\n\n💡 <b>Button Format:</b>\n<code>Text ✅ | URL/color/row:1</code>\n\n🧠 <b>Learn Emoji:</b> Panel me button hai."
+    text = "📋 <b>COMMANDS ✅</b>\n\n/welcome | /stats | /pin | /unpin | /help\n\n📥 <b>START/OFF Buttons</b> se join on/off karo!\n\n💡 <b>Button Format:</b>\n<code>Text ✅ | URL/color/row:1</code>"
     send_html(message.chat.id, text)
 
-# ═════════════════════════════════════════════
-# CALLBACKS
-# ═════════════════════════════════════════════
+# 🎛️ CALLBACKS
 @bot.callback_query_handler(func=lambda call: True)
 def handle_callbacks(call: types.CallbackQuery):
     uid = call.from_user.id
@@ -442,16 +588,6 @@ def handle_callbacks(call: types.CallbackQuery):
         data["join_enabled"] = False
         save_data(data)
         send(call.message.chat.id, "🔴 <b>Join Accept OFF!</b>")
-        return
-        
-    if cmd == "learn_emoji":
-        user_states[uid] = "learning_emoji"
-        send_html(call.message.chat.id, "🧠 <b>LEARN EMOJI</b>\n\nAb jitne chahe premium emojis bhej de.\nBot unka ID nikal kar save kar lega.\n\nJab ho jaaye to /cancel dabao.")
-        return
-    elif cmd == "clear_emojis":
-        data["premium_emoji_map"] = {}
-        save_data(data)
-        send(call.message.chat.id, "✅ saare premium emojis clear ho gaye.")
         return
     
     if cmd == "welcome_menu": 
@@ -520,9 +656,7 @@ def handle_callbacks(call: types.CallbackQuery):
         save_data(data)
         send(call.message.chat.id, "✅ Cleared!")
 
-# ═════════════════════════════════════════════
-# FILE UPLOAD (BYPASSING 20MB LIMIT USING FILE_ID)
-# ═════════════════════════════════════════════
+# 📥 FILE UPLOAD (BYPASSING 20MB LIMIT USING FILE_ID)
 @bot.message_handler(content_types=['video', 'photo', 'document', 'voice', 'audio'], func=lambda m: is_admin(m.from_user.id) and user_states.get(m.from_user.id) == "adding_file")
 def handle_file_upload(message: types.Message):
     uid = message.from_user.id
@@ -568,49 +702,16 @@ def handle_file_upload(message: types.Message):
         user_states.pop(uid, None)
         send(message.chat.id, "❌ Failed!")
 
-# ═════════════════════════════════════════════
-# STATES HANDLER (including Emoji Learn)
-# ═════════════════════════════════════════════
-@bot.message_handler(func=lambda m: is_admin(m.from_user.id) and user_states.get(m.from_user.id) in ["adding_text", "adding_button", "edit_select", "delete_select", "pin_select", "learning_emoji"])
+# 🔄 STATES HANDLER
+@bot.message_handler(func=lambda m: is_admin(m.from_user.id) and user_states.get(m.from_user.id) in ["adding_text", "adding_button", "edit_select", "delete_select", "pin_select"])
 def handle_states(message: types.Message):
     uid = message.from_user.id
     state = user_states.get(uid, "")
-    
     if message.text == '/cancel': 
         user_states.pop(uid, None)
-        send(message.chat.id, "❌ Cancelled")
+        send(message.chat.id, "❌ Cancelled\n/welcome")
         return
-        
-    if state == "learning_emoji":
-        if not message.entities:
-            send(message.chat.id, "❌ koi premium emoji nahi mila. premium emoji bhejo.")
-            return
-            
-        learned_count = 0
-        for ent in message.entities:
-            if ent.type == "custom_emoji":
-                utf16_text = message.text.encode('utf-16-le')
-                start = ent.offset * 2
-                length = ent.length * 2
-                emoji_char = utf16_text[start:start+length].decode('utf-16-le')
-                
-                if "premium_emoji_map" not in data:
-                    data["premium_emoji_map"] = {}
-                
-                if emoji_char in data["premium_emoji_map"]:
-                    if ent.custom_emoji_id not in data["premium_emoji_map"][emoji_char]:
-                        data["premium_emoji_map"][emoji_char].append(ent.custom_emoji_id)
-                else:
-                    data["premium_emoji_map"][emoji_char] = [ent.custom_emoji_id]
-                learned_count += 1
-                
-        if learned_count > 0:
-            save_data(data)
-            send(message.chat.id, f"✅ {learned_count} emoji learn ho gaye!\nTotal emojis: {len(data.get('premium_emoji_map', {}))}")
-        else:
-            send(message.chat.id, "❌ koi custom_emoji nahi mila. Sirf premium emoji bhejo.")
-        return
-        
+    
     if state == "pin_select":
         try:
             idx = int(message.text.strip()) - 1
@@ -733,9 +834,7 @@ def handle_states(message: types.Message):
             pass
         user_states.pop(uid, None)
 
-# ═════════════════════════════════════════════
-# USER → ADMIN & BROADCAST
-# ═════════════════════════════════════════════
+# 📨 USER → ADMIN FORWARDER
 @bot.message_handler(content_types=['text', 'photo', 'video', 'document', 'voice', 'audio', 'sticker', 'animation'], func=lambda m: not is_admin(m.from_user.id))
 def user_to_admin(message: types.Message):
     user = message.from_user
@@ -752,6 +851,7 @@ def user_to_admin(message: types.Message):
     except: 
         pass
 
+# 📢 ADMIN BROADCAST
 @bot.message_handler(content_types=['text', 'photo', 'video', 'document', 'voice', 'audio', 'sticker', 'animation'], func=lambda m: is_admin(m.from_user.id) and not (m.text and m.text.startswith('/')))
 def admin_broadcast(message: types.Message):
     users = data.get("users", [])
@@ -812,9 +912,7 @@ def admin_broadcast(message: types.Message):
         report += f"\n🚫 Blocked (removed): {len(blocked_users)}"
     send_html(message.chat.id, report)
 
-# ═════════════════════════════════════════════
-# RENDER WEB SERVER
-# ═════════════════════════════════════════════
+# 🌐 RENDER WEB SERVER
 app = Flask(__name__)
 
 @app.route('/')
@@ -825,11 +923,10 @@ def run_web():
     port = int(os.environ.get("PORT", 8000))
     app.run('0.0.0.0', port=port)
 
-# ═════════════════════════════════════════════
-# MAIN ENTRYPOINT
-# ═════════════════════════════════════════════
+# 🚀 MAIN ENTRYPOINT
 def main():
     logger.info("🤖 ALL-IN-ONE BOT STARTING...")
+    
     threading.Thread(target=run_web, daemon=True).start()
     
     logger.info(f"💾 Data Path: {DATA_FILE}")
@@ -846,8 +943,9 @@ def main():
             
     bot_info = bot.get_me()
     logger.info(f"✅ @{bot_info.username}")
-    logger.info(f"💎 Premium Emojis: {len(data.get('premium_emoji_map', {}))} LOADED!")
+    logger.info(f"💎 Premium Emojis: {len(PREMIUM_EMOJI_MAP)} LOADED!")
     logger.info(f"📥 Join Accept: {'ON' if data.get('join_enabled', True) else 'OFF'}")
+    logger.info(f"🎯 ALL FEATURES ACTIVE!")
     bot.infinity_polling(timeout=10, long_polling_timeout=5)
 
 if __name__ == "__main__":
