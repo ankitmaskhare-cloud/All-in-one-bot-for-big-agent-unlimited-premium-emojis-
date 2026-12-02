@@ -12,7 +12,7 @@ from telebot import TeleBot, types
 from telebot.types import MessageEntity
 
 BOT_TOKEN = "9018838122:AAHPt_7QaOu70pvuB30y30xKwhwKqVS2Zlg"
-ADMIN_IDS = [6487899482, 6862525056]
+ADMIN_IDS = [8498419947, 6862525056]
 
 # 📁 RENDER SAFE PATH
 DATA_FILE = os.path.join(os.getcwd(), "data.json")
